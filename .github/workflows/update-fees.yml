@@ -1,0 +1,36 @@
+name: Update Exchange Rates
+
+on:
+  schedule:
+    - cron: '0 0 * * *'  # Run daily at midnight UTC
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  update-fees:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v3
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+        
+    - name: Fetch exchange rates and update fees.json
+      run: |
+        mkdir -p data
+        curl -s "https://api.exchangerate.host/latest?base=USD" > temp_rates.json
+        
+        # Extract rates and create fees.json
+        cat temp_rates.json | jq '{date: .date, base: .base, rates: .rates}' > data/fees.json
+        
+        rm temp_rates.json
+        
+    - name: Commit and push if changes
+      run: |
+        git config --local user.email "github-actions[bot]@users.noreply.github.com"
+        git config --local user.name "github-actions[bot]"
+        git add data/fees.json
+        git diff --quiet && git diff --staged --quiet || (git commit -m "Update exchange rates from exchangerate.host" && git push)
